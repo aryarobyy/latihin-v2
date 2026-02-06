@@ -1,0 +1,149 @@
+<template>
+  <div class="flex justify-center items-center min-h-screen bg-gray-50">
+    <div class="bg-white rounded-xl shadow-md p-8 w-full max-w-2xl">
+      <h2 class="text-2xl font-bold text-primary mb-6">Buat Ujian Baru</h2>
+
+      <form @submit.prevent="handleSubmit" class="space-y-4">
+        <div>
+          <label class="font-semibold text-gray-700">Nama Ujian</label>
+          <input
+            v-model="form.title"
+            type="text"
+            class="w-full border rounded-lg p-2 bg-gray-50"
+            required
+          />
+        </div>
+
+        <div>
+          <label class="font-semibold text-gray-700">Deskripsi</label>
+          <textarea
+            v-model="form.description"
+            rows="3"
+            class="w-full border rounded-lg p-2 bg-gray-50"
+          ></textarea>
+        </div>
+
+        <div>
+          <label class="font-semibold text-gray-700">Tingkat Kesulitan</label>
+          <select
+            v-model="form.difficulty"
+            class="w-full border rounded-lg p-2 bg-gray-50"
+            required
+          >
+            <option disabled value="">Pilih kesulitan</option>
+            <option value="easy">Mudah</option>
+            <option value="medium">Sedang</option>
+            <option value="hard">Sulit</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="font-semibold text-gray-700">Tanggal Mulai</label>
+            <input
+              v-model="form.started_at"
+              type="datetime-local"
+              class="w-full border rounded-lg p-2 bg-gray-50"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="font-semibold text-gray-700">Tanggal Berakhir</label>
+            <input
+              v-model="form.finished_at"
+              type="datetime-local"
+              class="w-full border rounded-lg p-2 bg-gray-50"
+              required
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="font-semibold text-gray-700">Durasi (menit)</label>
+          <input
+            v-model.number="form.long_time"
+            type="number"
+            min="1"
+            class="w-full border rounded-lg p-2 bg-gray-50"
+            required
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg py-2 transition"
+          :disabled="loading"
+        >
+          {{ loading ? "Menyimpan..." : "Simpan Ujian" }}
+        </button>
+      </form>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed } from "vue"; 
+import { useRoute, useRouter } from "vue-router"; 
+import { createExam } from "../../provider/exam.provider.js";
+import { useGetCurrentUser } from "../../hooks/useGetCurrentUser.js";
+
+import { usePopup } from "../../hooks/usePopup";
+
+const { showSuccess, showError } = usePopup();
+
+const router = useRouter();
+const route = useRoute(); 
+const { user } = useGetCurrentUser();
+
+const isAdminRoute = computed(() => route.path.startsWith('/admin'));
+
+const form = ref({
+  title: "",
+  description: "",
+  difficulty: "",
+  started_at: "",
+  finished_at: "",
+  long_time: "",
+});
+
+const loading = ref(false);
+
+const handleSubmit = async () => {
+  if (!user?.value) {
+   
+    showError("Akses Ditolak", "User belum login!");
+    return;
+  }
+
+  loading.value = true;
+
+  const payload = {
+    title: form.value.title.trim(),
+    description: form.value.description.trim(),
+    difficulty: form.value.difficulty.toLowerCase(),
+    started_at: new Date(form.value.started_at).toISOString(),
+    finished_at: new Date(form.value.finished_at).toISOString(),
+    long_time: Number(form.value.long_time),
+    creator_id: user.value.id,
+  };
+
+  try {
+    await createExam(payload);
+
+    await showSuccess("Berhasil", "Ujian berhasil dibuat!");
+
+    const returnRouteName = isAdminRoute.value ? 'AdminManageExam' : 'DosenManageExam';
+    router.push({ name: returnRouteName });
+
+  } catch (err) {
+    console.error(err);
+    const errorMsg = err.response?.data?.message || "Terjadi kesalahan";
+    
+  
+    showError("Gagal", `Gagal membuat ujian. ${errorMsg}`);
+  } finally {
+    loading.value = false;
+  }
+};
+</script>
